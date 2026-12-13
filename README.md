@@ -1,10 +1,15 @@
-# Build Titanium modules
+# Titanium Module Build
 
-Build installable iOS and Android module ZIPs on GitHub Actions. Each pull request gets a download section that follows the latest commit. The action uploads the original ZIP without a second layer of compression. It does not create GitHub Releases or change module versions.
+[![Tests and native builds](https://github.com/hansemannn/github-action-titanium-module-build/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/hansemannn/github-action-titanium-module-build/actions/workflows/test.yml)
+[![Version](https://img.shields.io/github/v/tag/hansemannn/github-action-titanium-module-build?label=version)](https://github.com/hansemannn/github-action-titanium-module-build/tags)
 
-## Add it to a module
+Give reviewers an installable Titanium module for every pull request. The workflow finds the iOS and Android targets, builds them in parallel, and adds download links to the PR description. Push another commit and the links refresh in place.
 
-Copy [modules.yml](examples/modules.yml) to `.github/workflows/modules.yml` in the module repository.
+[See a live PR](https://github.com/hansemannn/titanium-googlemaps/pull/154) · [Copy the workflow](examples/modules.yml) · [Build a single platform](#build-a-single-platform)
+
+## Quick start
+
+Create `.github/workflows/modules.yml` in your module repository.
 
 ```yaml
 name: Titanium modules
@@ -22,43 +27,69 @@ jobs:
     uses: hansemannn/github-action-titanium-module-build/.github/workflows/build.yml@v1.0.0
 ```
 
-For fork and Dependabot PRs, also copy [module-links.yml](examples/module-links.yml) to `.github/workflows/module-links.yml`. This second workflow takes effect on the default branch. Keep the workflow name `Titanium modules` in sync across both files.
+Open a PR or push to an existing one. GitHub provides the token and hosted runners. No signing certificates, keystores, or personal access tokens are required.
 
-The build runs on the PR head commit with read-only repository access. A separate job reads the current description and replaces only the section between `<!-- titanium-modules:start -->` and `<!-- titanium-modules:end -->`. Older commits and closed PRs are skipped. If one platform fails, the other still runs. The section includes the run link and any available module ZIPs.
+**Accepting contributions from forks or Dependabot?** Also copy [module-links.yml](examples/module-links.yml) into `.github/workflows/` on your default branch. Keep the workflow name `Titanium modules` in sync across both files. [How fork reporting works](#permissions-and-forks)
 
-GitHub gives fork builds a read-only token. The second workflow uses `workflow_run` to look up the open PR by source repository, branch and commit. It reads artifact metadata only and never checks out PR code or opens an artifact. If there is no unique match, it leaves the PR untouched. Treat all PR binaries as untrusted until reviewed.
+## What reviewers see
+
+A dual-platform module gets a section like this at the bottom of the description. The filenames and commit are links in the PR.
+
+> ### Titanium module builds
+>
+> Build for `a1b2c3d`
+>
+> - `facebook-android-15.0.0.zip`
+> - `facebook-iphone-16.0.0.zip`
+
+Sign in to GitHub with read access to download a ZIP. Each file is the original Titanium package, ready to install. There is no outer archive to unpack. Downloads expire according to the repository's artifact retention settings.
+
+The workflow runs when a PR opens, reopens, or receives a push. It builds the PR head commit and checks that the commit is still current before updating the description. It preserves text outside the managed section. If a target fails, the other can still finish and its ZIP remains available alongside the run link. Module versions stay unchanged and the workflow never creates a GitHub Release.
 
 ## Supported layouts
 
-| Manifest | Runner | Output |
+| Manifest | Runner | Release archive |
 | --- | --- | --- |
-| `ios/manifest` or `iphone/manifest` | macos-26 | `<moduleid>-iphone-<version>.zip` |
-| `android/manifest` | ubuntu-latest | `<moduleid>-android-<version>.zip` |
-| `manifest` at the repository root | Based on `platform` | Same as above |
+| `ios/manifest` or `iphone/manifest` | `macos-26` | `<moduleid>-iphone-<version>.zip` |
+| `android/manifest` | `ubuntu-latest` | `<moduleid>-android-<version>.zip` |
+| Root `manifest` | Determined by `platform` | Same naming rules as above |
 
-Both platforms can build in parallel. Each target uses the first match, preferring `ios/` over `iphone/` and platform folders over the root. Empty folders are ignored. A repository with no supported manifest fails detection. The workflow checks out Git LFS assets.
+Each manifest supplies its own `moduleid`, `version`, and `platform` (`iphone`, `ios`, or `android`). Only detected platforms run. For each platform the workflow prefers a platform folder over the root, and `ios/` takes precedence over `iphone/`. Empty folders are ignored.
+
+The workflow checks out Git LFS assets and runs `ti build -p <platform> --build-only` in each module directory. It verifies the expected ZIP in `dist/` before upload. The default toolchain uses Node.js 24, Titanium CLI 9.2.0, and Java 21 for Android. For iOS the action temporarily aligns `titanium.xcconfig` with the selected SDK and resolves the standard recursive framework path to the device, simulator, or Catalyst headers. It restores the original file after the build.
 
 ## Configuration
 
-Set optional inputs under `jobs.modules.with` in the caller.
-
-| Input | Default | Purpose |
-| --- | --- | --- |
-| `sdk-version` | `14.0.1.GA` | Exact Titanium SDK to install for both platforms |
-| `retention-days` | `0` | Days to keep downloads. Zero uses repository settings. |
-
-Users must sign in to GitHub and have repository read access to download artifacts. Links expire with the artifacts. The build uses Node.js 24, Titanium CLI 9.2.0 and Java 21 for Android. It runs `ti build --build-only` for the target in its module directory. On iOS it temporarily aligns `TITANIUM_SDK_VERSION` in `titanium.xcconfig` with the selected SDK.
-
-## Build one platform in a custom workflow
-
-For modules with extra setup steps, use the composite action directly after checkout. This uploads the ZIP and provides `steps.module.outputs.artifact-url`. The reusable workflow above handles PR editing.
+Both inputs are optional. To override them, add `with` to the `modules` job.
 
 ```yaml
 jobs:
+  modules:
+    uses: hansemannn/github-action-titanium-module-build/.github/workflows/build.yml@v1.0.0
+    with:
+      sdk-version: '14.0.1.GA'
+      retention-days: 14
+```
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `sdk-version` | `14.0.1.GA` | Exact Titanium SDK version to install for both targets |
+| `retention-days` | `0` | Days to keep artifacts, within repository limits. Zero uses the repository default. |
+
+## Build a single platform
+
+Use the composite action when you need custom preparation steps or only want an artifact. This example builds iOS and exposes the download URL in the job summary. The [reusable workflow](.github/workflows/build.yml) handles automatic platform selection and PR editing.
+
+```yaml
+name: Build iOS module
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
   ios:
     runs-on: macos-26
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,10 +99,31 @@ jobs:
         uses: hansemannn/github-action-titanium-module-build@v1.0.0
         with:
           platform: ios
+      - name: Link module in the job summary
+        env:
+          URL: ${{ steps.module.outputs.artifact-url }}
+        run: echo "[Download iOS module]($URL)" >> "$GITHUB_STEP_SUMMARY"
 ```
 
-Use `platform: android` and `runs-on: ubuntu-latest` for Android. The action accepts both configuration inputs above and an optional `directory` pointing to the module repository root (default `.`).
+The action accepts both configuration inputs above. Set the required `platform` to `ios` or `android`. For Android use `runs-on: ubuntu-latest`. Set `directory` if the module repository root is somewhere other than the workspace root (`.`). The `artifact-url` output points to the uploaded ZIP.
+
+## Permissions and forks
+
+- The build jobs have `contents: read` and do not retain checkout credentials.
+- The reporting job uses `actions: read` to list artifacts and `pull-requests: write` to update the PR description.
+- [GitHub restricts fork and Dependabot tokens](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request). The separate [reporting workflow](examples/module-links.yml) runs after the build using `workflow_run`. It matches the source repository, branch, and commit to one open PR and skips ambiguous matches. It reads artifact metadata without executing PR code or downloading artifacts.
+
+Review contributions before installing their binaries.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Detection fails | Verify the manifest path and `platform` value. A folder alone is insufficient. |
+| No ZIP for one platform | Follow the build link in the PR to that platform's log. Check SDK compatibility and that vendored dependencies are committed or available through LFS. |
+| Build succeeds but the PR is unchanged | Check workflow permissions, the current head SHA, and the fork setup above. If you edited the generated section, keep exactly one pair of `<!-- titanium-modules:start -->` and `<!-- titanium-modules:end -->` markers. |
+| A download has expired | Re-run the workflow for the current PR head to generate a fresh artifact. |
 
 ## Development
 
-Run `node --test` for layout detection and PR formatting tests. CI also builds both native targets from a pinned revision of [ti.facebook](https://github.com/tidev/ti.facebook).
+Run `node --test` from the repository root. The tests cover platform detection, archive naming, iOS configuration, and PR updates. [CI](.github/workflows/test.yml) also compiles both targets of [ti.facebook](https://github.com/tidev/ti.facebook) at a pinned commit.
