@@ -33,6 +33,26 @@ function archivePath(dir, target) {
   return path.join(dir, 'dist', [id, platform, version].join('-') + '.zip');
 }
 
+function iosConfig(original, sdk) {
+  // Recursive framework searches can pick device-only Swift headers for a simulator build.
+  const frameworks = '$(TITANIUM_SDK)/iphone/Frameworks';
+  const config = original.replace(/^([ \t]*TITANIUM_SDK_VERSION\s*=).*$/m, '$1 ' + sdk);
+  if (config.includes('FRAMEWORK_SEARCH_PATHS[sdk=')) return config;
+  return config.replace(/^FRAMEWORK_SEARCH_PATHS[ \t]*=.*$/m, line => {
+    const recursive = '"' + frameworks + '/**"';
+    if (!line.includes(recursive)) return line;
+    const paths = ['TitaniumKit', 'tiverify'].map(name =>
+      '"' + frameworks + '/' + name + '.xcframework/$(TI_MODULE_SLICE)"'
+    );
+    return [
+      'TI_MODULE_SLICE[sdk=iphoneos*] = ios-arm64',
+      'TI_MODULE_SLICE[sdk=iphonesimulator*] = ios-arm64_x86_64-simulator',
+      'TI_MODULE_SLICE[sdk=macosx*] = ios-arm64_x86_64-maccatalyst',
+      line.replace(recursive, paths.join(' '))
+    ].join('\n');
+  });
+}
+
 function build(dir, target, sdk) {
   if (!dir) throw new Error('No module for platform ' + target);
   if (!/^[\w.-]+$/.test(sdk)) throw new Error('Invalid SDK version');
@@ -42,7 +62,7 @@ function build(dir, target, sdk) {
   const original = target === 'ios' && fs.existsSync(config) && fs.readFileSync(config, 'utf8');
   try {
     if (original) {
-      fs.writeFileSync(config, original.replace(/^([ \t]*TITANIUM_SDK_VERSION\s*=).*$/m, '$1 ' + sdk));
+      fs.writeFileSync(config, iosConfig(original, sdk));
     }
     execFileSync('ti', ['build', '-p', target, '--sdk', sdk, '--build-only', '--no-prompt'], {
       cwd: dir, stdio: 'inherit'
@@ -68,4 +88,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { detect, archivePath, build };
+module.exports = { detect, archivePath, iosConfig, build };

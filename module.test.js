@@ -96,3 +96,15 @@ test('uses current PR text and skips stale commits and closed PRs', async () => 
   await report(github, context);
   assert.equal(updates.length, 2);
 });
+
+test('uses platform-specific Titanium headers and respects custom search paths', () => {
+  const { iosConfig } = require('./module');
+  const template = 'TITANIUM_SDK_VERSION = 12.0.0.GA\nFRAMEWORK_SEARCH_PATHS = $(inherited) "$(TITANIUM_SDK)/iphone/Frameworks/**"';
+  const config = iosConfig(template, '14.0.1.GA');
+  assert.ok(config.includes('TITANIUM_SDK_VERSION = 14.0.1.GA'));
+  assert.ok(config.includes('TI_MODULE_SLICE[sdk=iphonesimulator*] = ios-arm64_x86_64-simulator'));
+  assert.ok(config.includes('TitaniumKit.xcframework/$(TI_MODULE_SLICE)'));
+  assert.ok(!config.includes('Frameworks/**'));
+  const custom = template + '\nFRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*] = custom';
+  assert.equal(iosConfig(custom, '12.0.0.GA'), custom);
+});
