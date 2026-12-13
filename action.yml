@@ -1,0 +1,57 @@
+name: Build a Titanium module
+description: Compile a native Titanium module and upload its installable release ZIP.
+branding:
+  icon: package
+  color: blue
+inputs:
+  platform:
+    description: Target platform (ios or android).
+    required: true
+  directory:
+    description: Repository root containing the module.
+    default: .
+  sdk-version:
+    description: Titanium SDK version to install.
+    default: 14.0.1.GA
+  retention-days:
+    description: Artifact lifetime in days (0 uses repository settings).
+    default: '0'
+outputs:
+  artifact-url:
+    description: Download link for the module ZIP.
+    value: ${{ steps.upload.outputs.artifact-url }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - uses: actions/setup-java@v6
+      if: inputs.platform == 'android'
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Install Titanium
+      shell: bash
+      env:
+        SDK: ${{ inputs.sdk-version }}
+      run: |
+        npm install --global titanium@9.2.0
+        ti sdk install "$SDK" --no-prompt --no-progress-bars
+    - name: Build release ZIP
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        TARGET: ${{ inputs.platform }}
+        SDK: ${{ inputs.sdk-version }}
+      run: node "$GITHUB_ACTION_PATH/module.js" build
+    - name: Upload module
+      id: upload
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.build.outputs.zip }}
+        archive: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}
