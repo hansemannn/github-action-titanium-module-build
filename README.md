@@ -5,7 +5,31 @@
 
 Give reviewers an installable Titanium module for every pull request. The workflow finds the iOS and Android targets, builds them in parallel, and adds download links to the PR description. Push another commit and the links refresh in place.
 
-[See a live PR](https://github.com/hansemannn/titanium-googlemaps/pull/154) · [Copy the workflow](examples/modules.yml) · [Build a single platform](#build-a-single-platform)
+[See a live PR](https://github.com/hansemannn/titanium-googlemaps/pull/154) · [Copy the setup prompt](#setup-prompt) · [Copy the workflow](examples/modules.yml) · [Build a single platform](#build-a-single-platform)
+
+## Setup prompt
+
+Open your Titanium module repository in a coding agent and paste this prompt.
+
+```text
+Set up GitHub Actions in this Titanium module repository to build release
+ZIPs when a PR opens, reopens, or receives a push. Update the PR description
+with the latest download links while preserving the author's text.
+
+Check for a manifest in ios/, iphone/, android/, and the repository root.
+Use the reusable workflow to detect platforms automatically. Copy the
+examples from https://github.com/hansemannn/github-action-titanium-module-build/tree/v1.0.0/examples
+into .github/workflows/ here.
+
+- Use modules.yml for PR builds.
+- Include module-links.yml for fork and Dependabot PRs. Keep its workflow
+  name filter in sync with the build workflow.
+- Preserve the examples' permissions and version pins. Keep existing CI
+  jobs intact and avoid adding duplicate builds.
+
+Validate the YAML, summarize the changes and detected platforms, and
+explain how to verify that a second push refreshes the links on a test PR.
+```
 
 ## Quick start
 
