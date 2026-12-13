@@ -24,9 +24,20 @@ function detect(root) {
   return targets;
 }
 
+function archivePath(dir, target) {
+  const manifest = fs.readFileSync(path.join(dir, 'manifest'), 'utf8');
+  const id = /^moduleid:[ \t]*([\w.-]+)\s*$/mi.exec(manifest)?.[1];
+  const version = /^version:[ \t]*([\w.+-]+)\s*$/mi.exec(manifest)?.[1];
+  if (!id || !version) throw new Error('Missing or invalid moduleid or version in ' + dir);
+  const platform = target === 'ios' ? 'iphone' : 'android';
+  return path.join(dir, 'dist', [id, platform, version].join('-') + '.zip');
+}
+
 function build(dir, target, sdk) {
   if (!dir) throw new Error('No module for platform ' + target);
   if (!/^[\w.-]+$/.test(sdk)) throw new Error('Invalid SDK version');
+  const zip = archivePath(dir, target);
+  const previous = fs.statSync(zip, { throwIfNoEntry: false });
   const config = path.join(dir, 'titanium.xcconfig');
   const original = target === 'ios' && fs.existsSync(config) && fs.readFileSync(config, 'utf8');
   try {
@@ -40,13 +51,11 @@ function build(dir, target, sdk) {
     if (original) fs.writeFileSync(config, original);
   }
 
-  const dist = path.join(dir, 'dist');
-  const suffix = target === 'ios' ? '-iphone-' : '-android-';
-  const archives = fs.readdirSync(dist).filter(name => name.includes(suffix) && name.endsWith('.zip'));
-  if (archives.length !== 1 || !/^[\w.+-]+\.zip$/.test(archives[0])) {
-    throw new Error('Expected exactly one module ZIP in ' + dist);
+  const current = fs.lstatSync(zip, { throwIfNoEntry: false });
+  if (!current?.isFile() || !current.size || current.mtimeMs === previous?.mtimeMs) {
+    throw new Error('Titanium did not produce a new archive at ' + zip);
   }
-  return path.join(dist, archives[0]);
+  return zip;
 }
 
 if (require.main === module) {
@@ -59,4 +68,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { detect, build };
+module.exports = { detect, archivePath, build };

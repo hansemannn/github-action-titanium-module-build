@@ -9,7 +9,7 @@ function render(body, sha, url, artifacts) {
   const section = [
     start, '### Titanium module builds', '',
     '[Build for ' + sha.slice(0, 7) + '](' + url + ')', '',
-    ...links.length ? links : ['No module ZIP was uploaded. See the build log above.'],
+    ...(links.length ? links : ['No module ZIP was uploaded. See the build log above.']),
     end
   ].join('\n');
 

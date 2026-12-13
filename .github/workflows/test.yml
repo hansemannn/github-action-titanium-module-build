@@ -5,8 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
-  android:
+  unit:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --test
+  facebook:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,6 +30,6 @@ jobs:
           persist-credentials: false
       - uses: ./
         with:
-          platform: android
+          platform: ${{ matrix.platform }}
           directory: facebook
           retention-days: 1
