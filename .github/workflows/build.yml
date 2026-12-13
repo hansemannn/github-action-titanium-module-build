@@ -1,0 +1,77 @@
+name: Build Titanium modules
+on:
+  workflow_call:
+    inputs:
+      sdk-version:
+        type: string
+        default: 14.0.1.GA
+      retention-days:
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.detect.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: module
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /manifest
+            /ios/manifest
+            /iphone/manifest
+            /android/manifest
+      - id: detect
+        working-directory: module
+        run: node ../module.js
+
+  build:
+    needs: detect
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.detect.outputs.platforms) }}
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: module
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          lfs: true
+      - uses: ./
+        with:
+          directory: module
+          platform: ${{ matrix.platform }}
+          sdk-version: ${{ inputs.sdk-version }}
+          retention-days: ${{ inputs.retention-days }}
+
+  report:
+    needs: build
+    if: >-
+      always() && !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/report.yml
