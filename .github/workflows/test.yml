@@ -12,11 +12,21 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test
-  facebook:
+  modules:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ios, android]
+        include:
+          - platform: ios
+            repository: tidev/ti.facebook
+            ref: c37139e46da238caf9946fa697c245107e034043
+          - platform: android
+            repository: tidev/ti.facebook
+            ref: c37139e46da238caf9946fa697c245107e034043
+          # Uses a Swift package whose class has the package's name
+          - platform: ios
+            repository: hansemannn/titanium-pusher
+            ref: fd4435cd12dc0dcbc31ef7e692490d256fca576c
     runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
@@ -24,12 +34,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          repository: tidev/ti.facebook
-          ref: c37139e46da238caf9946fa697c245107e034043
-          path: facebook
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          path: module
           persist-credentials: false
       - uses: ./
         with:
           platform: ${{ matrix.platform }}
-          directory: facebook
+          directory: module
           retention-days: 1

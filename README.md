@@ -145,9 +145,10 @@ Review contributions before installing their binaries.
 | --- | --- |
 | Detection fails | Verify the manifest path and `platform` value. A folder alone is insufficient. |
 | No ZIP for one platform | Follow the build link in the PR to that platform's log. Check SDK compatibility and that vendored dependencies are committed or available through LFS. |
+| A module needs its own Xcode settings | Settings in `ios/titanium.xcconfig` don't reach Swift packages. Call the action directly and set the `XCODE_XCCONFIG_FILE` environment variable to your own file. It replaces [ios.xcconfig](ios.xcconfig), so copy its settings. |
 | Build succeeds but the PR is unchanged | Check workflow permissions, the current head SHA, and the fork setup above. If you edited the generated section, keep exactly one pair of `<!-- titanium-modules:start -->` and `<!-- titanium-modules:end -->` markers. |
 | A download has expired | Re-run the workflow for the current PR head to generate a fresh artifact. |
 
 ## Development
 
-Run `node --test` from the repository root. The tests cover platform detection, archive naming, iOS configuration, and PR updates. [CI](.github/workflows/test.yml) also compiles both targets of [ti.facebook](https://github.com/tidev/ti.facebook) at a pinned commit.
+Run `node --test` from the repository root. The tests cover platform detection, archive naming, iOS and Xcode configuration, and PR updates. [CI](.github/workflows/test.yml) also compiles both targets of [ti.facebook](https://github.com/tidev/ti.facebook) and the iOS target of [titanium-pusher](https://github.com/hansemannn/titanium-pusher), which uses Swift packages, at pinned commits.

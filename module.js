@@ -65,7 +65,9 @@ function build(dir, target, sdk) {
       fs.writeFileSync(config, iosConfig(original, sdk));
     }
     execFileSync('ti', ['build', '-p', target, '--sdk', sdk, '--build-only', '--no-prompt'], {
-      cwd: dir, stdio: 'inherit'
+      cwd: dir, stdio: 'inherit',
+      // Unlike titanium.xcconfig, this also applies to Swift packages
+      env: { XCODE_XCCONFIG_FILE: path.join(__dirname, 'ios.xcconfig'), ...process.env }
     });
   } finally {
     if (original) fs.writeFileSync(config, original);

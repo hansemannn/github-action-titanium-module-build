@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { detect, archivePath } = require('./module');
+const { detect, archivePath, build } = require('./module');
 const { render, report } = require('./report');
 
 function fixture(t, platforms) {
@@ -107,4 +107,25 @@ test('uses platform-specific Titanium headers and respects custom search paths',
   assert.ok(!config.includes('Frameworks/**'));
   const custom = template + '\nFRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*] = custom';
   assert.equal(iosConfig(custom, '12.0.0.GA'), custom);
+});
+
+test('applies the Xcode settings to Swift packages unless the workflow sets its own', t => {
+  const root = fixture(t, { ios: 'iphone', bin: 'ios' });
+  const dir = path.join(root, 'ios');
+  fs.mkdirSync(path.join(dir, 'dist'));
+  fs.writeFileSync(path.join(root, 'bin/ti'),
+    '#!/bin/sh\ncat "$XCODE_XCCONFIG_FILE" > dist/ti.sample-iphone-1.0.0.zip\n', { mode: 0o755 });
+  const { PATH } = process.env;
+  t.after(() => { process.env.PATH = PATH; delete process.env.XCODE_XCCONFIG_FILE; });
+  process.env.PATH = path.join(root, 'bin') + path.delimiter + PATH;
+  const settings = () => {
+    fs.rmSync(archivePath(dir, 'ios'), { force: true });
+    return fs.readFileSync(build(dir, 'ios', '14.0.1.GA'), 'utf8');
+  };
+
+  delete process.env.XCODE_XCCONFIG_FILE;
+  assert.match(settings(), /-no-verify-emitted-module-interface/);
+  process.env.XCODE_XCCONFIG_FILE = path.join(root, 'own.xcconfig');
+  fs.writeFileSync(process.env.XCODE_XCCONFIG_FILE, 'OWN = 1');
+  assert.equal(settings(), 'OWN = 1');
 });
