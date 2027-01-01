@@ -18,7 +18,7 @@ with the latest download links while preserving the author's text.
 
 Check for a manifest in ios/, iphone/, android/, and the repository root.
 Use the reusable workflow to detect platforms automatically. Copy the
-examples from https://github.com/hansemannn/github-action-titanium-module-build/tree/v1.0.0/examples
+examples from https://github.com/hansemannn/github-action-titanium-module-build/tree/v1.0.1/examples
 into .github/workflows/ here.
 
 - Use modules.yml for PR builds.
@@ -48,7 +48,7 @@ permissions:
 
 jobs:
   modules:
-    uses: hansemannn/github-action-titanium-module-build/.github/workflows/build.yml@v1.0.0
+    uses: hansemannn/github-action-titanium-module-build/.github/workflows/build.yml@v1.0.1
 ```
 
 Open a PR or push to an existing one. GitHub provides the token and hosted runners. No signing certificates, keystores, or personal access tokens are required.
@@ -89,7 +89,7 @@ Both inputs are optional. To override them, add `with` to the `modules` job.
 ```yaml
 jobs:
   modules:
-    uses: hansemannn/github-action-titanium-module-build/.github/workflows/build.yml@v1.0.0
+    uses: hansemannn/github-action-titanium-module-build/.github/workflows/build.yml@v1.0.1
     with:
       sdk-version: '14.0.1.GA'
       retention-days: 14
@@ -120,7 +120,7 @@ jobs:
           lfs: true
           persist-credentials: false
       - id: module
-        uses: hansemannn/github-action-titanium-module-build@v1.0.0
+        uses: hansemannn/github-action-titanium-module-build@v1.0.1
         with:
           platform: ios
       - name: Link module in the job summary
